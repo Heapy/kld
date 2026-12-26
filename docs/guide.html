@@ -19,7 +19,7 @@
 <aside aria-label="Documentation sections">
 <small>Guide / 0.1.0</small>
 <a href="#start">Overview</a><a href="#install">Build from source</a><a href="#gradle">Gradle JVM</a>
-<a href="#test">Test from Java</a><a href="#kmp">Multiplatform</a><a href="#maven">Maven</a>
+<a href="#modes">Warnings and errors</a><a href="#test">Test from Java</a><a href="#kmp">Multiplatform</a><a href="#maven">Maven</a>
 <a href="#cli">CLI</a><a href="#compatibility">Compatibility</a><a href="#limits">Supported code</a>
 <a href="#verify">Verification</a><a href="#troubleshooting">Troubleshooting</a><a href="#internals">Contributing</a>
 </aside>
@@ -77,6 +77,25 @@ fun positive(values: List&lt;Int&gt;): List&lt;Int&gt; =
 <p>Look for <code>build/libs/numbers-standalone-1.0.jar</code>. The original <code>jar</code> task remains available. <code>assemble</code> also runs the linker. The task tracks both input JARs and the linker JDK for caching.</p>
 <h3>Publish separately</h3>
 <p>With <code>maven-publish</code>, KLD adds the <code>kldStandalone</code> publication with its own dependency-free POM. Use <code>publishKldStandalonePublicationToMavenLocal</code> to test it locally. A Java client can then resolve <code>org.example:numbers-standalone:1.0</code> through <code>mavenLocal()</code>. Configure signing, repository credentials and any required POM metadata in your publishing build.</p>
+
+<h2 id="modes">Warnings and errors</h2>
+<p>Choose <code>error</code> for a release build. Use <code>warn</code> to see what would block adoption without changing the existing JAR. The default is <code>error</code>.</p>
+<table><thead><tr><th>Operation</th><th>error</th><th>warn</th></tr></thead>
+<tbody>
+<tr><td>Gradle <code>assemble</code> or Maven <code>package</code></td><td>Link or fail</td><td>Audit only, keep building the normal JAR</td></tr>
+<tr><td>Gradle <code>kldCheck</code>, CLI <code>analyze</code> or <code>verify</code></td><td>Fail on a blocker</td><td>Print the first blocker, exit successfully</td></tr>
+<tr><td>Gradle <code>kldLink</code> and standalone publishing</td><td>Always strict</td><td>Always strict</td></tr>
+</tbody></table>
+<p>Set the Gradle policy in <code>build.gradle.kts</code> or override it for one invocation.</p>
+<pre><code>kld {
+    mode.set("warn")
+}</code></pre>
+<pre><code>./gradlew assemble -Pkld.mode=warn
+./gradlew kldCheck -Pkld.mode=error
+mvn package -Dkld.mode=warn
+java -jar kld-0.1.0.jar analyze library.jar --stdlib stdlib.jar --mode warn</code></pre>
+<p>Warning mode covers unsupported runtime dependencies, such as a Kotlin function type or a stateful stdlib field. A missing file, unsupported stdlib version, broken archive, invalid option or bytecode verification failure is always fatal. CLI <code>link</code> rejects <code>--mode warn</code>.</p>
+<p class="note">An audit never writes a standalone file, even when it passes. It leaves earlier files in place. Use the Gradle publication task or run a clean strict build before distributing files.</p>
 
 <h2 id="test">Test from Java</h2>
 <p>Save this file as <code>Client.java</code> in the numbers directory. The explicit classpath excludes Kotlin and the original library.</p>

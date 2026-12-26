@@ -29,6 +29,10 @@ The [JVM example](tests/gradle/jvm) includes data classes, default constructors,
 | [Maven](https://heapy.github.io/kld/guide.html#maven) | `io.heapy:kld-maven-plugin:0.1.0:link` | Standalone JAR during `package` |
 | [CLI](https://heapy.github.io/kld/guide.html#cli) | `analyze`, `link`, `verify` | A report or a verified JAR |
 
+## Adopt incrementally
+
+Start with `./gradlew kldCheck -Pkld.mode=warn` to report the first unsupported dependency. Gradle `assemble` in warning mode builds only the normal JAR and runs a read-only audit. The default `error` mode, explicit `kldLink` and standalone publication require a successful link. See [warnings and errors](https://heapy.github.io/kld/guide.html#modes).
+
 ## Check the fit
 
 KLD works best with Java-facing APIs and self-contained implementations. It supports a subset of Kotlin bytecode. The linker fails when a runtime type such as `Pair`, `Function1` or `Continuation` remains. It also rejects unresolved third-party references. The Java edition drops Kotlin metadata. Keep shipping the original artifact to Kotlin users.

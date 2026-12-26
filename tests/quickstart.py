@@ -9,7 +9,7 @@ import tempfile
 root = Path.cwd()
 os.environ["KLD_HOME"] = str(root)
 guide = Path("docs/guide.html").read_text()
-section = guide.split('id="gradle"', 1)[1].split('id="kmp"', 1)[0]
+section = guide.split('id="gradle"', 1)[1].split('id="modes"', 1)[0] + guide.split('id="test"', 1)[1].split('id="kmp"', 1)[0]
 snippets = [unescape(s) for s in re.findall(r"<pre><code>(.*?)</code></pre>", section, re.S)]
 with tempfile.TemporaryDirectory() as work:
     (Path(work) / "gradle.properties").write_text("kotlin.compiler.execution.strategy=in-process\norg.gradle.vfs.watch=false\n")

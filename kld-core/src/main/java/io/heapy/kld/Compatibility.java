@@ -38,6 +38,18 @@ record Compatibility(String version, int major, int minor, int patch) {
                 && m.methodType().equalsString(id.descriptor())).findFirst().orElseThrow();
     }
 
+    // Only substitute descriptor-identical JDK calls with matching edge cases.
+    Stdlib.Method target(Stdlib.Method id) {
+        if (id.owner().equals("kotlin/jvm/internal/Intrinsics") && id.name().equals("compare")) {
+            return switch (id.descriptor()) {
+                case "(II)I" -> new Stdlib.Method("java/lang/Integer", "compare", id.descriptor());
+                case "(JJ)I" -> new Stdlib.Method("java/lang/Long", "compare", id.descriptor());
+                default -> id;
+            };
+        }
+        return id;
+    }
+
     Rule rule(Stdlib.Method id) {
         // Kotlin's platform selector also references Android and reflection. JVM 8+ has addSuppressed.
         if (id.owner().equals("kotlin/ExceptionsKt__ExceptionsKt") && id.name().equals("addSuppressed")

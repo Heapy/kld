@@ -102,4 +102,38 @@ class PluginTest {
             assertNotNull(out.getJarEntry("ServerKt.class"));
         }
     }
+
+    @Test void warnAuditsWhilePublicationRemainsStrict() throws Exception {
+        jvm("fun add(a: IntArray) = a.sum()");
+        Files.writeString(project.resolve("build.gradle"), """
+            apply plugin: 'maven-publish'
+            group = 'fixture'
+            kld { mode.set("warn") }
+            publishing { repositories { maven { name = 'test'; url = uri('repo') } } }
+            """, StandardOpenOption.APPEND);
+        var clean = run("assemble", "--configuration-cache").build();
+        assertTrue(clean.getOutput().contains("audit only"));
+        assertNull(clean.task(":kldLink"));
+        var out = project.resolve("build/libs/probe-standalone-0.1.jar");
+        assertFalse(Files.exists(out));
+        run("kldLink").build();
+        assertTrue(Files.exists(out));
+        write("src/main/kotlin/Api.kt", "fun pair(x: Int) = Pair(x, x)");
+        for (int i = 0; i < 2; i++) {
+            var warn = run("assemble", "--configuration-cache").build();
+            assertTrue(warn.getOutput().contains("KLD warning:"), warn::getOutput);
+            assertTrue(warn.getOutput().contains("kotlin/Pair"));
+            assertEquals(SUCCESS, warn.task(":kldCheck").getOutcome());
+            assertTrue(Files.exists(project.resolve("build/libs/probe-0.1.jar")));
+        }
+        run("kldCheck", "-Pkld.mode=error").buildAndFail();
+        var publish = run("publishKldStandalonePublicationToTestRepository").buildAndFail();
+        assertEquals(FAILED, publish.task(":kldLink").getOutcome());
+        assertFalse(Files.exists(project.resolve("repo/fixture/probe-standalone")));
+    }
+
+    @Test void unknownModeIsAlwaysAnError() throws IOException {
+        jvm("fun id(x: Int) = x");
+        assertTrue(run("kldCheck", "-Pkld.mode=ignore").buildAndFail().getOutput().contains("Invalid KLD mode"));
+    }
 }

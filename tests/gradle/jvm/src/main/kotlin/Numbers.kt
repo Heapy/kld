@@ -22,3 +22,6 @@ fun sum(n: Int): Int {
     return total
 }
 fun parse(s: String, radix: Int): Int? = s.toIntOrNull(radix)
+fun compareInts(a: Int, b: Int) = a.compareTo(b)
+fun compareLongs(a: Long, b: Long) = a.compareTo(b)
+fun descriptorText() = "Lkotlin/Unit;"

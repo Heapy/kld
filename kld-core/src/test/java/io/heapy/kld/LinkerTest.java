@@ -113,4 +113,25 @@ class LinkerTest {
         assertEquals(Compatibility.Rule.JVM_SHIM, p.rule(new Stdlib.Method("kotlin/text/CharsKt__CharJVMKt", "checkRadix", "(I)I")));
         assertEquals(Compatibility.Rule.COPY, p.rule(new Stdlib.Method("kotlin/text/CharsKt__CharJVMKt", "checkRadix", "(J)J")));
     }
+
+    @Test void onlyDependencyFindingsCanBecomeWarnings() throws IOException {
+        var warnings = new ArrayList<String>();
+        Mode.Audit incompatible = () -> { throw new UnsupportedLink("test"); };
+        Mode.WARN.check(incompatible, warnings::add);
+        assertEquals(1, warnings.size());
+        assertThrows(UnsupportedLink.class, () -> Mode.ERROR.check(incompatible, warnings::add));
+        assertThrows(IOException.class, () -> Mode.WARN.check(() -> { throw new IOException(); }, warnings::add));
+        assertThrows(IllegalArgumentException.class, () -> Mode.WARN.check(() -> Compatibility.of("9.0.0"), warnings::add));
+    }
+
+    @Test void compareMapsToJdkWithoutHelpers() throws Exception {
+        var body = ClassFile.of().build(ClassDesc.of("probe.Math"), c -> {
+            var type = MethodTypeDesc.of(CD_int, CD_int, CD_int);
+            c.withMethodBody("cmp", type, ACC_PUBLIC | ACC_STATIC, b -> b.iload(0).iload(1)
+                    .invokestatic(ClassDesc.of("kotlin.jvm.internal.Intrinsics"), "compare", type).ireturn());
+        });
+        var out = temp.resolve("compare.jar");
+        assertEquals(0, Linker.link(jar("data", body), STDLIB, out).helpers());
+        Linker.verify(out);
+    }
 }

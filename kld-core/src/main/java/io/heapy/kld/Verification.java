@@ -74,7 +74,7 @@ final class Verification {
     private static void checkType(Set<String> known, String origin, String name) {
         if (known.contains(name)) return;
         if (ClassLoader.getPlatformClassLoader().getResource(name + ".class") == null)
-            throw new IllegalArgumentException(origin + " references missing " + name +
+            throw new UnsupportedLink(origin + " references missing " + name +
                     (name.startsWith("kotlin/") ? ". Use Java-compatible types and callbacks." : ". Only JDK and input classes are supported."));
         known.add(name);
     }

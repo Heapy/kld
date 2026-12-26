@@ -15,3 +15,10 @@ providers.gradleProperty("stdlibVersion").orNull?.let { selected ->
         resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib:$selected")
     }
 }
+
+val runtime = configurations.runtimeClasspath
+tasks.register<Sync>("fixtureRuntime") {
+    from(runtime)
+    include("kotlin-stdlib-*.jar")
+    into(layout.buildDirectory.dir("runtime"))
+}

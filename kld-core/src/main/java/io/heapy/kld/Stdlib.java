@@ -55,7 +55,7 @@ final class Stdlib implements Closeable {
         if ((method.flags().flagsMask() & ClassFile.ACC_STATIC) == 0 || method.code().isEmpty())
             throw new IllegalArgumentException("Expected concrete static method: " + id);
         if (model.methods().stream().anyMatch(m -> m.methodName().equalsString("<clinit>")))
-            throw new IllegalArgumentException("Requires class initialization: " + id);
+            throw new UnsupportedLink("Requires class initialization: " + id);
         return method;
     }
 

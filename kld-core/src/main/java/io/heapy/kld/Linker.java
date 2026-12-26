@@ -16,7 +16,9 @@ import static io.heapy.kld.Stdlib.Method;
 public final class Linker {
     private Linker() {}
 
+    /** Counts of original classes, copied methods, generated classes and direct Kotlin call sites. */
     public record Report(String version, int inputs, int methods, int helpers, Map<String, Integer> calls) {
+        /** A human-readable build log line. */
         public String summary() {
             return "KLD verified " + inputs + " input classes, " + methods + " linked methods in " + helpers
                     + " helper classes (kotlin-stdlib " + version + ")";
@@ -28,6 +30,7 @@ public final class Linker {
         return run(input, stdlib, null);
     }
 
+    /** Link to a distinct path. The destination is replaced only after verification succeeds. */
     public static Report link(Path input, Path stdlib, Path output) throws IOException {
         Objects.requireNonNull(output);
         if (Files.exists(output) && (Files.isSameFile(input, output) || Files.isSameFile(stdlib, output)))
@@ -107,8 +110,8 @@ public final class Linker {
                     selected.put(id, model);
                     for (var e : model.code().orElseThrow())
                         if (e instanceof InvokeInstruction i && kotlin(i)) require(i, chains.get(id), false);
-                } catch (IllegalArgumentException ex) {
-                    throw new IllegalArgumentException(chains.get(id) + ": " + ex.getMessage(), ex);
+                } catch (UnsupportedLink ex) {
+                    throw new UnsupportedLink(chains.get(id) + ": " + ex.getMessage(), ex);
                 }
             }
             var byOwner = new TreeMap<String, List<Method>>();
@@ -146,9 +149,10 @@ public final class Linker {
         private Method require(InvokeInstruction i, String origin, boolean direct) {
             var key = new Method(i.owner().asInternalName(), i.name().stringValue(), i.type().stringValue());
             if (i.opcode() != Opcode.INVOKESTATIC || key.descriptor().contains("Lkotlin/"))
-                throw new IllegalArgumentException(origin + " requires Kotlin runtime: " + key + ". Use a JDK type or Java SAM.");
-            Method id = lib.resolve(key);
+                throw new UnsupportedLink(origin + " requires Kotlin runtime: " + key + ". Use a JDK type or Java SAM.");
+            Method id = lib.profile.target(lib.resolve(key));
             if (direct) calls.merge(key.toString(), 1, Integer::sum);
+            if (id.owner().startsWith("java/")) return id;
             if (chains.putIfAbsent(id, origin + " -> " + id) == null) pending.add(id);
             return id;
         }
@@ -171,14 +175,15 @@ public final class Linker {
                     if (e instanceof LineNumber l) line = l.line();
                     if (e instanceof InvokeInstruction i && kotlin(i)) {
                         var id = require(i, origin + (line > 0 ? ":" + line : ""), direct);
-                        b.invokestatic(helper(id.owner()), id.name(), i.typeSymbol());
+                        var owner = id.owner().startsWith("java/") ? ClassDesc.ofInternalName(id.owner()) : helper(id.owner());
+                        b.invokestatic(owner, id.name(), i.typeSymbol());
                     } else if (e instanceof InvokeInstruction i && isMarkerConstructor(i.name().stringValue(), i.type().stringValue())) {
                         b.invokespecial(i.owner().asSymbol(), "<init>", remap(i.type().stringValue()));
                     } else if (!direct && e instanceof ConstantInstruction c
                             && ClassDesc.ofInternalName(INTRINSICS).equals(c.constantValue())) {
                         b.ldc(helper(INTRINSICS));
                     } else if (e instanceof FieldInstruction f && f.owner().asInternalName().startsWith("kotlin/")) {
-                        throw new IllegalArgumentException(origin + ": cannot link stateful field " + f.owner().asInternalName() + "." + f.name());
+                        throw new UnsupportedLink(origin + ": cannot link stateful field " + f.owner().asInternalName() + "." + f.name());
                     } else b.with(e);
                 }
             };

@@ -48,7 +48,7 @@ def published(name):
     return jar
 
 
-def client(jvm, kmp, target):
+def client(jvm, kmp, target, original=None):
     cp = os.pathsep.join(map(str, [jvm, kmp]))
     OUT.mkdir(exist_ok=True, parents=True)
     run("javac", "--release", str(target), "-cp", cp, "-d", OUT, "tests/Client.java")
@@ -57,11 +57,14 @@ def client(jvm, kmp, target):
             continue
         result = run(runtime(v), "-Xverify:all", "-cp", cp + os.pathsep + str(OUT), "Client")
         assert result.strip().endswith("OK"), result
+        if original:
+            baseline = run(runtime(v), "-Xverify:all", "-cp", original + os.pathsep + str(OUT), "Client")
+            assert result == baseline, (v, result, baseline)
 
 
 def build(kgp, stdlib, target, cache=False):
     args = ["./gradlew", "--no-watch-fs", "-p", FIXTURE, "--configuration-cache",
-            ":jvm:publishKldStandalonePublicationToFixtureRepository",
+            ":jvm:fixtureRuntime", ":jvm:publishKldStandalonePublicationToFixtureRepository",
             ":kmp:publishKldStandalonePublicationToFixtureRepository",
             f"-PkotlinVersion={kgp}", f"-PstdlibVersion={stdlib}", "-Ptarget=" + ("1.8" if target == 8 else str(target))]
     if cache:
@@ -69,7 +72,21 @@ def build(kgp, stdlib, target, cache=False):
     log = run(*args, "--rerun-tasks")
     assert log.count("kotlin-stdlib " + stdlib) >= 2, log
     jvm, kmp = published("jvm"), published("kmp")
-    client(jvm, kmp, target)
+    std = FIXTURE / f"jvm/build/runtime/kotlin-stdlib-{stdlib}.jar"
+    original = FIXTURE / "jvm/build/libs/jvm-1.0.jar"
+    original_kmp = FIXTURE / "kmp/build/libs/kmp-jvm-1.0.jar"
+    client(jvm, kmp, target, os.pathsep.join(map(str, [original, original_kmp, std])))
+    if cache:
+        cli = ["java", "-jar", CLI]
+        assert "ArraysKt.sum" in run(*cli, "analyze", original, "--stdlib", std)
+        linked = OUT / "cli.jar"
+        run(*cli, "link", original, "--stdlib", std, "-o", linked)
+        assert linked.read_bytes() == jvm.read_bytes()
+        assert "KLD warning:" in run(*cli, "verify", original, "--mode", "warn")
+        run(*cli, "verify", original, success=False)
+        run(*cli, "verify", "absent.jar", "--mode", "warn", success=False)
+        run(*cli, "link", original, "--stdlib", std, "-o", linked, "--mode", "warn", success=False)
+        assert "audit only" in run("./gradlew", "--no-watch-fs", "-p", FIXTURE, ":kmp:kldCheck", "-Pkld.mode=warn")
     if cache:
         before = jvm.read_bytes(), kmp.read_bytes()
         log = run(*args)
@@ -83,7 +100,19 @@ def build(kgp, stdlib, target, cache=False):
 if __name__ == "__main__":
     if "--maven" in sys.argv:
         client(Path("tests/maven/target/example-1.0-standalone.jar"), published("kmp"), 8)
-        print("PASS Maven on five runtimes")
+        output = OUT / "absent-audit.jar"
+        cmd = ["mvn", "-B", "-ntp", "-Dmaven.repo.local=" + str(ROOT / "build/m2"), "-f", "tests/maven",
+               "io.heapy:kld-maven-plugin:0.1.0:link", f"-Dkld.output={output.resolve()}"]
+        assert "audit only" in run(*cmd, "-Dkld.mode=warn")
+        assert not output.exists()
+        broken = OUT / "missing-types.jar"
+        with zipfile.ZipFile(broken, "w") as archive:
+            archive.write(OUT / "Client.class", "Client.class")
+        cmd.append(f"-Dkld.input={broken.resolve()}")
+        assert "KLD warning:" in run(*cmd, "-Dkld.mode=warn")
+        run(*cmd, "-Dkld.mode=error", success=False)
+        assert not output.exists()
+        print("PASS Maven on five runtimes and strict/warning modes")
     else:
         build("2.5.0", "2.5.0", 8, cache=True)
         if "--smoke" not in sys.argv:

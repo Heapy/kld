@@ -11,12 +11,14 @@
     <implementation>io.heapy.kld.LinkMojo</implementation><language>java</language>
     <instantiationStrategy>per-lookup</instantiationStrategy><threadSafe>true</threadSafe>
     <parameters>
+      <parameter><name>mode</name><type>java.lang.String</type><editable>true</editable><description>error links strictly, warn audits only</description></parameter>
       <parameter><name>input</name><type>java.io.File</type><required>true</required><editable>true</editable><description>Original JAR</description></parameter>
       <parameter><name>output</name><type>java.io.File</type><required>true</required><editable>true</editable><description>Standalone JAR</description></parameter>
       <parameter><name>stdlib</name><type>java.io.File</type><required>false</required><editable>true</editable><description>Optional stdlib override</description></parameter>
       <parameter><name>runtimeClasspath</name><type>java.util.List</type><required>true</required><editable>false</editable><description>Resolved runtime</description></parameter>
     </parameters>
     <configuration>
+      <mode implementation="java.lang.String" default-value="error">\${kld.mode}</mode>
       <input implementation="java.io.File" default-value="\${project.build.directory}/\${project.build.finalName}.jar">\${kld.input}</input>
       <output implementation="java.io.File" default-value="\${project.build.directory}/\${project.build.finalName}-standalone.jar">\${kld.output}</output>
       <stdlib implementation="java.io.File">\${kld.stdlib}</stdlib>

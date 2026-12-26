@@ -9,6 +9,10 @@ public final class Client {
     public static void main(String[] args) throws Exception {
         check(CommonKt.greeting("World").equals("JVM WORLD"));
         check(CommonKt.total(new int[]{3, 5}) == 8);
+        check(NumbersKt.compareInts(Integer.MAX_VALUE, Integer.MIN_VALUE) == 1);
+        check(NumbersKt.compareLongs(Long.MIN_VALUE, Long.MAX_VALUE) == -1);
+        check(NumbersKt.compareInts(1, 1) == 0);
+        check(NumbersKt.descriptorText().equals("Lkotlin/Unit;"));
         check(NumbersKt.size("Hi") == 2);
         check(NumbersKt.parse("7fffffff", 16) == Integer.MAX_VALUE);
         check(NumbersKt.parse("-2147483648", 10) == Integer.MIN_VALUE);

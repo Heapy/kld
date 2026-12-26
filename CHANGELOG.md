@@ -7,6 +7,7 @@ Release candidate for the first public version. No migration steps are required.
 - Link JVM libraries against the exact Kotlin stdlib selected by the build. Follow inherited facade methods, copy reachable static implementations once per signature and isolate helpers from other libraries.
 - Build a Java-facing artifact from Gradle JVM and KMP projects. With Maven Publish, the standalone artifact has separate coordinates and a dependency-free POM.
 - Run the Maven link goal during packaging or use the standalone command line to analyze, link and verify JARs.
+- Audit with warning mode during adoption. Explicit linking and publication always require successful verification.
 - Check class references, generic signatures, annotations, service descriptors and bytecode before replacing output. Preserve ordinary resources and include attribution with relocated Kotlin code.
 
 ## Requirements and limits
