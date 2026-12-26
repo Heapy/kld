@@ -4,6 +4,7 @@ Release candidate for the first public version. No migration steps are required.
 
 ## Included
 
+- KLD is written in Kotlin and links its own CLI into a standalone JAR.
 - Link JVM libraries against the exact Kotlin stdlib selected by the build. Follow inherited facade methods, copy reachable static implementations once per signature and isolate helpers from other libraries.
 - Build a Java-facing artifact from Gradle JVM and KMP projects. With Maven Publish, the standalone artifact has separate coordinates and a dependency-free POM.
 - Run the Maven link goal during packaging or use the standalone command line to analyze, link and verify JARs.
@@ -19,6 +20,6 @@ Use a plain JVM JAR with Java-compatible types. Dynamic loading, signed and modu
 ## Files
 
 - `kld-0.1.0.jar` runs directly with `java -jar`.
-- `kld-0.1.0.zip` contains launchers and their runtime libraries.
+- `kld-0.1.0.zip` contains launchers and the standalone JAR.
 - `kld-0.1.0-repository.zip` contains an unpackable Maven repository including the Gradle marker, plugins, CLI and core.
 - `SHA256SUMS` covers the three distributions.

@@ -41,6 +41,8 @@ The linker runs on JDK 25. Test the output on your target JVM, especially when u
 
 ## Develop
 
+KLD is written in Kotlin. The build runs the linker with stdlib on its classpath to produce the standalone CLI. The release checks run that CLI without stdlib, link the same input again and compare both JARs byte for byte. The Gradle and Maven plugins use the ordinary Kotlin build of the core.
+
 ```sh
 ./gradlew build                    # Unit tests and Gradle TestKit
 ./scripts/check.sh                 # Full release matrix and local bundles

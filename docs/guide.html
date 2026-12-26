@@ -151,7 +151,7 @@ kotlin {
 <p><code>mvn package</code> writes <code>target/&lt;finalName&gt;-standalone.jar</code>. The goal leaves the normal Maven publication untouched. Publish the standalone file under separate coordinates with its own POM. Override paths with <code>-Dkld.input</code>, <code>-Dkld.output</code> or <code>-Dkld.stdlib</code>. See the <a href="https://github.com/Heapy/kld/blob/main/tests/maven/pom.xml">complete fixture</a>.</p>
 
 <h2 id="cli">CLI</h2>
-<p>The standalone tool JAR has no external runtime dependencies. Supply the JVM stdlib version resolved for the input. The linker reads that file without downloading anything.</p>
+<p>KLD links its own Kotlin CLI. The resulting tool JAR needs only JDK 25. The Gradle and Maven plugins use stdlib on their build classpaths. Supply the JVM stdlib version resolved for the input. The linker reads that file without downloading anything.</p>
 <pre><code>KLD="$KLD_HOME/kld-cli/build/libs/kld-0.1.0.jar"
 STDLIB=/path/to/kotlin-stdlib-2.5.0.jar
 java -jar "$KLD" analyze library.jar --stdlib "$STDLIB"
@@ -196,7 +196,8 @@ java -jar "$KLD" verify out.jar</code></pre>
 
 <h2 id="internals">Contributing a compatibility rule</h2>
 <p>Reproduce the failing call with its original stdlib and target JDK. Compare bytecode between versions. Prefer resolving the original method body. If the JVM can provide equivalent behavior, narrow the replacement in <code>Compatibility.rule</code> by declaring owner, method name, descriptor and affected versions.</p>
-<p>Keep replacements in <code>Shims.java</code> self-contained. They compile with <code>--release 8</code>. Add success and failure cases to <a href="https://github.com/Heapy/kld/blob/main/tests/Client.java">the Java client</a>, then run <code>./scripts/check.sh</code>. Include the compiler, stdlib, Gradle and JDK versions in <a href="https://github.com/Heapy/kld/issues">bug reports</a>.</p>
+<p>The release check runs the standalone CLI to link its own input again, compares the resulting JARs byte for byte and checks with <code>jdeps</code> that only <code>java.base</code> is required.</p>
+<p>Keep replacements in <code>Shims.kt</code> self-contained. They compile with <code>-Xjdk-release=8</code>. Add success and failure cases to <a href="https://github.com/Heapy/kld/blob/main/tests/Client.java">the Java client</a>, then run <code>./scripts/check.sh</code>. Include the compiler, stdlib, Gradle and JDK versions in <a href="https://github.com/Heapy/kld/issues">bug reports</a>.</p>
 </main></div>
 <footer><div class="wrap"><b>KLD</b><a href="./">Home</a><a href="#start">Back to top ↑</a><a href="https://github.com/Heapy/kld">GitHub ↗</a></div></footer>
 </body></html>

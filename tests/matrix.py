@@ -85,7 +85,13 @@ def build(kgp, stdlib, target, cache=False):
     original_kmp = FIXTURE / "kmp/build/libs/kmp-jvm-1.0.jar"
     client(jvm, kmp, target, os.pathsep.join(map(str, [original, original_kmp, std])))
     if cache:
-        cli = ["java", "-jar", CLI]
+        cli = ["java", "-Xverify:all", "-jar", CLI]
+        assert "KLD verified" in run(*cli, "verify", CLI)
+        assert run("jdeps", "--print-module-deps", CLI).strip() == "java.base"
+        relinked = OUT / "relinked.jar"
+        run(*cli, "link", "kld-cli/build/bootstrap/kld-cli-0.1.0-bootstrap.jar",
+            "--stdlib", std, "-o", relinked)
+        assert relinked.read_bytes() == CLI.read_bytes()
         assert "ArraysKt.sum" in run(*cli, "analyze", original, "--stdlib", std)
         linked = OUT / "cli.jar"
         run(*cli, "link", original, "--stdlib", std, "-o", linked)

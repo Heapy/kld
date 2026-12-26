@@ -1,11 +1,15 @@
 import org.gradle.api.publish.maven.MavenPublication
 import org.gradle.api.publish.PublishingExtension
 
-plugins { base }
+plugins {
+    base
+    kotlin("jvm") version "2.5.0" apply false
+}
 
 subprojects {
     apply(plugin = "java-library")
     apply(plugin = "maven-publish")
+    apply(plugin = "org.jetbrains.kotlin.jvm")
     repositories { mavenCentral() }
     extensions.configure<JavaPluginExtension> {
         toolchain.languageVersion.set(JavaLanguageVersion.of(25))
@@ -16,11 +20,8 @@ subprojects {
         options.encoding = "UTF-8"
         options.release.set(25)
     }
-    tasks.withType<Javadoc>().configureEach {
-        (options as StandardJavadocDocletOptions).apply {
-            noTimestamp(true)
-            addBooleanOption("-no-fonts", true)
-        }
+    tasks.named<Jar>("javadocJar") {
+        from(rootProject.file("docs"))
     }
     tasks.withType<Jar>().configureEach {
         isPreserveFileTimestamps = false
