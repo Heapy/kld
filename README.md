@@ -1,8 +1,8 @@
 # KLD
 
-**Write Kotlin. Ship one JAR.**
+KLD is a static linker for Kotlin/JVM libraries. It gives Java callers a standalone JAR with the standard library methods your code needs. Your original Kotlin artifact stays intact.
 
-KLD is a static linker for Kotlin/JVM libraries. It copies reachable standard library methods into an isolated namespace and checks the resulting Java artifact for unresolved class references. Java callers need a compatible JDK and your JAR.
+Even `fun total(values: IntArray) = values.sum()` calls into Kotlin twice. [Follow both calls through the linker](https://heapy.github.io/kld/#example) and compare the same Java client on three classpaths.
 
 [Website](https://heapy.github.io/kld/) · [Guide](https://heapy.github.io/kld/guide.html) · [Compatibility](https://heapy.github.io/kld/guide.html#compatibility) · [Release notes](CHANGELOG.md)
 
