@@ -1,0 +1,94 @@
+"""Integration suite for staged Gradle publications. Run from the repository root."""
+import os
+import subprocess as sp
+import sys
+import xml.etree.ElementTree as ET
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+os.chdir(ROOT)
+FIXTURE = Path("tests/gradle")
+REPO = FIXTURE / "build/repo/fixture"
+OUT = Path("build/clients")
+CLI = Path("kld-cli/build/libs/kld-0.1.0.jar")
+RUNTIMES = (8, 11, 17, 21, 25)
+STDLIBS = ("1.9.24", "2.0.21", "2.1.21", "2.2.21", "2.3.20", "2.4.21", "2.5.0")
+
+
+def run(*cmd, success=True):
+    result = sp.run(cmd, text=True, stdout=sp.PIPE, stderr=sp.STDOUT)
+    if (result.returncode == 0) != success:
+        sys.exit(f"Failed {cmd}\n{result.stdout}")
+    return result.stdout
+
+
+def runtime(version):
+    home = os.getenv(f"JAVA_{version}_HOME") or os.getenv(f"JAVA_HOME_{version}_X64")
+    if home:
+        java = Path(home) / "bin/java"
+    else:
+        java = next((Path.home() / ".sdkman/candidates/java").glob(f"{version}.*-librca/bin/java"), None)
+    if not java:
+        sys.exit(f"Set JAVA_{version}_HOME")
+    expected = "1.8" if version == 8 else str(version)
+    assert f'version "{expected}.' in run(java, "-version")
+    return java
+
+
+def published(name):
+    base = REPO / f"{name}-standalone/1.0/{name}-standalone-1.0"
+    pom = ET.parse(str(base) + ".pom")
+    assert not pom.findall(".//{*}dependency")
+    jar = Path(str(base) + ".jar")
+    with zipfile.ZipFile(jar) as archive:
+        assert not any(n.startswith("kotlin/") or n.endswith(".kotlin_module") for n in archive.namelist())
+        assert "META-INF/KLD-NOTICE.txt" in archive.namelist()
+    assert "KLD verified" in run("java", "-jar", CLI, "verify", jar)
+    return jar
+
+
+def client(jvm, kmp, target):
+    cp = os.pathsep.join(map(str, [jvm, kmp]))
+    OUT.mkdir(exist_ok=True, parents=True)
+    run("javac", "--release", str(target), "-cp", cp, "-d", OUT, "tests/Client.java")
+    for v in RUNTIMES:
+        if v < target:
+            continue
+        result = run(runtime(v), "-Xverify:all", "-cp", cp + os.pathsep + str(OUT), "Client")
+        assert result.strip().endswith("OK"), result
+
+
+def build(kgp, stdlib, target, cache=False):
+    args = ["./gradlew", "--no-watch-fs", "-p", FIXTURE, "--configuration-cache",
+            ":jvm:publishKldStandalonePublicationToFixtureRepository",
+            ":kmp:publishKldStandalonePublicationToFixtureRepository",
+            f"-PkotlinVersion={kgp}", f"-PstdlibVersion={stdlib}", "-Ptarget=" + ("1.8" if target == 8 else str(target))]
+    if cache:
+        args += [":kmp:compileKotlinJs", ":kmp:generatePomFileForJvmPublication"]
+    log = run(*args, "--rerun-tasks")
+    assert log.count("kotlin-stdlib " + stdlib) >= 2, log
+    jvm, kmp = published("jvm"), published("kmp")
+    client(jvm, kmp, target)
+    if cache:
+        before = jvm.read_bytes(), kmp.read_bytes()
+        log = run(*args)
+        assert "Reusing configuration cache" in log and log.count("kldLink UP-TO-DATE") == 2, log
+        run(*args, "--rerun-tasks")
+        assert before == (jvm.read_bytes(), kmp.read_bytes())
+        assert "kotlin-stdlib" in (FIXTURE / "kmp/build/publications/jvm/pom-default.xml").read_text()
+    print(f"PASS KGP {kgp}, stdlib {stdlib}, bytecode {target}, JDK {[v for v in RUNTIMES if v >= target]}", flush=True)
+
+
+if __name__ == "__main__":
+    if "--maven" in sys.argv:
+        client(Path("tests/maven/target/example-1.0-standalone.jar"), published("kmp"), 8)
+        print("PASS Maven on five runtimes")
+    else:
+        build("2.5.0", "2.5.0", 8, cache=True)
+        if "--smoke" not in sys.argv:
+            for v in STDLIBS[:-1]:
+                build("2.5.0", v, 8)
+            for kgp, target in [("2.3.20", 11), ("2.4.21", 17), ("2.5.0", 21), ("2.5.0", 25)]:
+                build(kgp, kgp, target)
+            build("2.5.0", "2.5.0", 8)

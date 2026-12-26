@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KLD — Static linker for Kotlin/JVM</title>
+<meta name="description" content="Link Kotlin/JVM and Kotlin Multiplatform libraries into standalone JARs for Java users. Explore the Gradle plugin, Maven goal and CLI.">
+<link rel="icon" href="assets/mark.svg">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<a class="logo" href="./"><img src="assets/mark.svg" width="36" height="36" alt="">KLD</a>
+<nav aria-label="Main"><a href="#how">How it works</a><a href="guide.html">Docs</a><a href="guide.html#compatibility">Compatibility</a>
+<a class="github" href="https://github.com/Heapy/kld">GitHub ↗</a></nav>
+</div></header>
+<main>
+<div class="wrap hero">
+<div class="lead">
+<div class="eyebrow"><i></i>Kotlin/JVM static linker</div>
+<h1>Write Kotlin.<br><span>Ship one JAR.</span></h1>
+<p>Build a standalone Java library from Kotlin or Kotlin Multiplatform. Your users can run it without adding <code>kotlin-stdlib</code> to their classpath.</p>
+<div class="actions"><a class="button" href="guide.html">Get started <span>→</span></a><a class="secondary" href="#example">See an example ↓</a></div>
+</div>
+<img class="illustration" src="assets/link.svg" width="540" height="440" alt="KLD combines your compiled classes and the Kotlin methods they use into one JAR.">
+</div>
+<div class="wrap strip">
+<div><small>Build with</small><strong>JDK 25</strong></div>
+<div><small>Tested runtimes</small><strong>Java 8 · 11 · 17 · 21 · 25</strong></div>
+<div><small>Integrations</small><strong>Gradle · Maven · CLI</strong></div>
+<div><small>License</small><strong>Apache 2.0</strong></div>
+</div>
+<section class="wrap example" id="example">
+<div><div class="eyebrow"><i></i>Quick start</div><h2>One more artifact.<br>Same source.</h2>
+<p>Keep your Kotlin library and publish a second JAR for Java callers. KLD checks the linked classes before it writes the output.</p>
+<a class="textlink" href="guide.html#install">Set up the build →</a></div>
+<div class="editor">
+<div class="modes" aria-label="Integration">
+<button aria-pressed="true" data-id="gradle">Gradle</button>
+<button aria-pressed="false" data-id="kmp">KMP</button>
+<button aria-pressed="false" data-id="maven">Maven</button>
+<button aria-pressed="false" data-id="cli">CLI</button>
+<button class="copy" aria-label="Copy example">Copy</button>
+</div>
+<pre id="gradle"><code><b>plugins</b> {
+    kotlin(<em>"jvm"</em>) version <em>"2.5.0"</em>
+    id(<em>"io.heapy.kld"</em>) version <em>"0.1.0"</em>
+    &#96;maven-publish&#96;
+}
+
+<small>// Run ./gradlew kldLink</small></code></pre>
+<pre hidden id="kmp"><code><b>plugins</b> {
+    kotlin(<em>"multiplatform"</em>) version <em>"2.5.0"</em>
+    id(<em>"io.heapy.kld"</em>) version <em>"0.1.0"</em>
+}
+
+<b>kotlin</b> {
+    jvm()
+    js { nodejs() }
+}</code></pre>
+<pre hidden id="maven"><code>&lt;plugin&gt;
+  &lt;groupId&gt;<em>io.heapy</em>&lt;/groupId&gt;
+  &lt;artifactId&gt;<em>kld-maven-plugin</em>&lt;/artifactId&gt;
+  &lt;version&gt;<em>0.1.0</em>&lt;/version&gt;
+  &lt;executions&gt;&lt;execution&gt;&lt;goals&gt;
+    &lt;goal&gt;<em>link</em>&lt;/goal&gt;
+  &lt;/goals&gt;&lt;/execution&gt;&lt;/executions&gt;
+&lt;/plugin&gt;</code></pre>
+<pre hidden id="cli"><code><b>java</b> -jar kld-0.1.0.jar link library.jar \
+  --stdlib kotlin-stdlib-2.5.0.jar \
+  -o library-standalone.jar
+
+<b>java</b> -jar kld-0.1.0.jar verify \
+  library-standalone.jar</code></pre>
+</div>
+</section>
+<section class="process" id="how"><div class="wrap">
+<div class="eyebrow"><i></i>How it works</div><h2>From bytecode to a standalone JAR</h2>
+<div class="steps">
+<article><small>01 / Inspect</small><h3>Follow the calls</h3><p>KLD reads the compiled JVM classes and resolves static calls against the exact stdlib JAR you supply.</p></article>
+<article><small>02 / Link</small><h3>Bring the methods</h3><p>Each supported method is copied once into an isolated namespace. Selected JVM replacements cover cases such as radix checks.</p></article>
+<article><small>03 / Verify</small><h3>Catch missing types</h3><p>If a signature still needs a Kotlin type such as <code>Pair</code>, the build fails. Use <a href="guide.html#limits">Java-facing types</a> at the boundary.</p></article>
+</div></div></section>
+</main>
+<footer><div class="wrap"><b>KLD</b><a href="guide.html">Documentation</a><a href="https://github.com/Heapy/kld/issues">Report an issue ↗</a><a href="https://github.com/Heapy">Heapy ↗</a></div></footer>
+</body></html>

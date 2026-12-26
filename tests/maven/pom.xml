@@ -1,0 +1,26 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>fixture</groupId><artifactId>example</artifactId><version>1.0</version>
+  <pluginRepositories><pluginRepository><id>kld-staging</id><url>file://${project.basedir}/../../build/staging</url></pluginRepository></pluginRepositories>
+  <properties>
+    <kotlin.version>2.5.0</kotlin.version>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+  <dependencies>
+    <dependency><groupId>org.jetbrains.kotlin</groupId><artifactId>kotlin-stdlib</artifactId><version>${kotlin.version}</version></dependency>
+  </dependencies>
+  <build>
+    <sourceDirectory>../gradle/jvm/src/main/kotlin</sourceDirectory>
+    <plugins>
+      <plugin>
+        <groupId>org.jetbrains.kotlin</groupId><artifactId>kotlin-maven-plugin</artifactId><version>${kotlin.version}</version>
+        <executions><execution><id>compile</id><phase>compile</phase><goals><goal>compile</goal></goals></execution></executions>
+        <configuration><jvmTarget>1.8</jvmTarget></configuration>
+      </plugin>
+      <plugin>
+        <groupId>io.heapy</groupId><artifactId>kld-maven-plugin</artifactId><version>0.1.0</version>
+        <executions><execution><goals><goal>link</goal></goals></execution></executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

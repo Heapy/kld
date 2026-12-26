@@ -1,0 +1,51 @@
+package io.heapy.kld;
+
+import java.io.*;
+import java.lang.classfile.*;
+import java.util.*;
+import java.util.regex.Pattern;
+
+/** Keep version gates and exact JVM signature exceptions separate from graph traversal. */
+record Compatibility(String version, int major, int minor, int patch) {
+    private static final Pattern STABLE = Pattern.compile("(1|2)\\.(\\d+)\\.(\\d+)(?:-release-\\d+)?");
+
+    static Compatibility of(String version) {
+        var match = STABLE.matcher(Objects.toString(version, ""));
+        if (match.matches()) {
+            int major = Integer.parseInt(match.group(1)), minor = Integer.parseInt(match.group(2));
+            if ((major == 1 && minor == 9) || (major == 2 && minor <= 5))
+                return new Compatibility(version, major, minor, Integer.parseInt(match.group(3)));
+        }
+        throw new IllegalArgumentException("Unsupported kotlin-stdlib " + version + " (expected stable 1.9.x or 2.0.x–2.5.x)");
+    }
+
+    enum Rule { COPY, JVM_SHIM }
+
+    private static final class Shims {
+        static final ClassModel MODEL = read();
+
+        private static ClassModel read() {
+            try (var in = Compatibility.class.getResourceAsStream("Shims.bin")) {
+                return ClassFile.of().parse(Objects.requireNonNull(in).readAllBytes());
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+    }
+
+    MethodModel shim(Stdlib.Method id) {
+        return Shims.MODEL.methods().stream().filter(m -> m.methodName().equalsString(id.name())
+                && m.methodType().equalsString(id.descriptor())).findFirst().orElseThrow();
+    }
+
+    Rule rule(Stdlib.Method id) {
+        // Kotlin's platform selector also references Android and reflection. JVM 8+ has addSuppressed.
+        if (id.owner().equals("kotlin/ExceptionsKt__ExceptionsKt") && id.name().equals("addSuppressed")
+                && id.descriptor().equals("(Ljava/lang/Throwable;Ljava/lang/Throwable;)V"))
+            return Rule.JVM_SHIM;
+        // 1.9 constructs IntRange even on success. 2.x still constructs it on invalid input.
+        if (id.owner().equals("kotlin/text/CharsKt__CharJVMKt") && id.name().equals("checkRadix")
+                && id.descriptor().equals("(I)I")) return Rule.JVM_SHIM;
+        return Rule.COPY;
+    }
+}

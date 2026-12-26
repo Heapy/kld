@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KLD documentation — Build a standalone JAR</title>
+<meta name="description" content="Install KLD from source, link Kotlin/JVM and KMP projects with Gradle, Maven or the CLI, and test a standalone JAR against Java.">
+<link rel="icon" href="assets/mark.svg">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<a class="logo" href="./"><img src="assets/mark.svg" width="36" height="36" alt="">KLD</a>
+<nav aria-label="Main"><a href="./#how">How it works</a><a href="guide.html" aria-current="page">Docs</a><a href="#compatibility">Compatibility</a>
+<a class="github" href="https://github.com/Heapy/kld">GitHub ↗</a></nav>
+</div></header>
+<div class="wrap guide">
+<aside aria-label="Documentation sections">
+<small>Guide / 0.1.0</small>
+<a href="#start">Overview</a><a href="#install">Build from source</a><a href="#gradle">Gradle JVM</a>
+<a href="#test">Test from Java</a><a href="#kmp">Multiplatform</a><a href="#maven">Maven</a>
+<a href="#cli">CLI</a><a href="#compatibility">Compatibility</a><a href="#limits">Supported code</a>
+<a href="#verify">Verification</a><a href="#troubleshooting">Troubleshooting</a><a href="#internals">Contributing</a>
+</aside>
+<main>
+<h1 id="start">Ship a standalone JAR</h1>
+<p class="intro">KLD links a Kotlin/JVM library with the standard library methods it needs. Java consumers can use the resulting artifact with just a compatible JDK.</p>
+<p>The best fit is a small library with a Java-facing API, such as a parser or a numeric utility. Keep the original artifact for Kotlin users. The standalone JAR removes Kotlin metadata and changes some synthetic signatures. Never put both editions of the same library on one classpath.</p>
+<p class="note"><strong>0.1.0 release preparation.</strong> The instructions below work from a checkout. They require no published plugin or Maven Central release of KLD.</p>
+
+<h2 id="install">Build from source</h2>
+<p>Use JDK 25 for the linker and the build process. Set <code>JAVA_HOME</code> to that JDK. The Gradle wrapper selects Gradle 9.4.1. On Windows, use <code>gradlew.bat</code>.</p>
+<pre><code>git clone https://github.com/Heapy/kld.git
+cd kld
+./gradlew :kld-cli:standaloneCli publishAllPublicationsToStagingRepository
+export KLD_HOME="$PWD"
+java -jar "$KLD_HOME/kld-cli/build/libs/kld-0.1.0.jar" --version</code></pre>
+<p>Keep <code>KLD_HOME</code> set in the shell where you build your library. The staging task creates a file-based Maven repository under <code>build/staging</code>. To try the included JVM and KMP examples immediately, run the following command from the checkout.</p>
+<pre><code>./gradlew -p tests/gradle :jvm:kldLink :kmp:kldLink</code></pre>
+
+<h2 id="gradle">Gradle JVM</h2>
+<p>For a new library, create a sibling directory called <code>numbers</code>. Use the KLD wrapper from that directory or your own Gradle 9.4.1 wrapper. Put the plugin repository first in <code>settings.gradle.kts</code>.</p>
+<pre><code>pluginManagement {
+    repositories {
+        maven { url = uri("${System.getenv("KLD_HOME")}/build/staging") }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+rootProject.name = "numbers"</code></pre>
+<p>Apply the plugins in <code>build.gradle.kts</code>. This example targets Java 17 and checks JDK API availability at compile time.</p>
+<pre><code>plugins {
+    kotlin("jvm") version "2.5.0"
+    id("io.heapy.kld") version "0.1.0"
+    &#96;maven-publish&#96;
+}
+
+repositories { mavenCentral() }
+group = "org.example"
+version = "1.0"
+java { targetCompatibility = JavaVersion.VERSION_17 }
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        freeCompilerArgs.add("-Xjdk-release=17")
+    }
+}</code></pre>
+<p>Create <code>src/main/kotlin/Numbers.kt</code>.</p>
+<pre><code>package example
+
+fun total(values: IntArray): Int = values.sum()
+
+fun positive(values: List&lt;Int&gt;): List&lt;Int&gt; =
+    values.filter { it &gt; 0 }</code></pre>
+<pre><code>"$KLD_HOME/gradlew" kldLink</code></pre>
+<p>Look for <code>build/libs/numbers-standalone-1.0.jar</code>. The original <code>jar</code> task remains available. <code>assemble</code> also runs the linker. The task tracks both input JARs and the linker JDK for caching.</p>
+<h3>Publish separately</h3>
+<p>With <code>maven-publish</code>, KLD adds the <code>kldStandalone</code> publication with its own dependency-free POM. Use <code>publishKldStandalonePublicationToMavenLocal</code> to test it locally. A Java client can then resolve <code>org.example:numbers-standalone:1.0</code> through <code>mavenLocal()</code>. Configure signing, repository credentials and any required POM metadata in your publishing build.</p>
+
+<h2 id="test">Test from Java</h2>
+<p>Save this file as <code>Client.java</code> in the numbers directory. The explicit classpath excludes Kotlin and the original library.</p>
+<pre><code>import example.NumbersKt;
+
+class Client {
+    public static void main(String[] args) {
+        int n = NumbersKt.total(new int[]{10, 32});
+        if (n != 42) throw new AssertionError(n);
+        System.out.println(n);
+    }
+}</code></pre>
+<pre><code>JAR=build/libs/numbers-standalone-1.0.jar
+javac --release 17 -cp "$JAR" Client.java
+java -Xverify:all -cp ".:$JAR" Client</code></pre>
+<p>Expect <code>42</code>. Use <code>;</code> as the classpath separator on Windows. Repeat the runtime test on the oldest JDK you plan to support.</p>
+
+<h2 id="kmp">Kotlin Multiplatform</h2>
+<p>Use the same plugin repository. Apply KLD in the module that declares the JVM target.</p>
+<pre><code>plugins {
+    kotlin("multiplatform") version "2.5.0"
+    id("io.heapy.kld") version "0.1.0"
+    &#96;maven-publish&#96;
+}
+
+repositories { mavenCentral() }
+group = "org.example"
+version = "1.0"
+kotlin {
+    jvm()
+    js { nodejs() }
+}</code></pre>
+<p>Run <code>kldLink</code> after adding sources. Kotlin compiles <code>commonMain</code> and <code>jvmMain</code> together, including resolved <code>expect</code> and <code>actual</code> declarations. KLD reads that JVM JAR. A named target such as <code>jvm("server")</code> also works.</p>
+<p>The root KMP module and the normal JVM publication retain their dependencies. Java users opt into the separate <code>-standalone</code> module. JS, Wasm, Android and Native artifacts are outside the linker. See the <a href="https://github.com/Heapy/kld/tree/main/tests/gradle/kmp">tested KMP example</a>.</p>
+
+<h2 id="maven">Maven</h2>
+<p>Run Maven 3.9 on JDK 25. Add this repository to your POM and keep <code>org.jetbrains.kotlin:kotlin-stdlib</code> on the project runtime classpath. The Kotlin Maven plugin must compile your code before packaging.</p>
+<pre><code>&lt;pluginRepositories&gt;
+  &lt;pluginRepository&gt;
+    &lt;id&gt;kld-staging&lt;/id&gt;
+    &lt;url&gt;file://${env.KLD_HOME}/build/staging&lt;/url&gt;
+  &lt;/pluginRepository&gt;
+&lt;/pluginRepositories&gt;</code></pre>
+<p>Under <code>build/plugins</code>, add this execution after any custom JAR packaging.</p>
+<pre><code>&lt;plugin&gt;
+  &lt;groupId&gt;io.heapy&lt;/groupId&gt;
+  &lt;artifactId&gt;kld-maven-plugin&lt;/artifactId&gt;
+  &lt;version&gt;0.1.0&lt;/version&gt;
+  &lt;executions&gt;
+    &lt;execution&gt;&lt;goals&gt;&lt;goal&gt;link&lt;/goal&gt;&lt;/goals&gt;&lt;/execution&gt;
+  &lt;/executions&gt;
+&lt;/plugin&gt;</code></pre>
+<p><code>mvn package</code> writes <code>target/&lt;finalName&gt;-standalone.jar</code>. The goal leaves the normal Maven publication untouched. Publish the standalone file under separate coordinates with its own POM. Override paths with <code>-Dkld.input</code>, <code>-Dkld.output</code> or <code>-Dkld.stdlib</code>. See the <a href="https://github.com/Heapy/kld/blob/main/tests/maven/pom.xml">complete fixture</a>.</p>
+
+<h2 id="cli">CLI</h2>
+<p>The standalone tool JAR has no external runtime dependencies. Supply the JVM stdlib version resolved for the input. The linker reads that file without downloading anything.</p>
+<pre><code>KLD="$KLD_HOME/kld-cli/build/libs/kld-0.1.0.jar"
+STDLIB=/path/to/kotlin-stdlib-2.5.0.jar
+java -jar "$KLD" analyze library.jar --stdlib "$STDLIB"
+java -jar "$KLD" link library.jar --stdlib "$STDLIB" -o out.jar
+java -jar "$KLD" verify out.jar</code></pre>
+<p><code>analyze</code> performs an in-memory link and counts direct invocation sites by JVM signature. It stops at the first blocker. <code>link</code> writes a temporary file and atomically replaces the destination after verification. <code>verify</code> checks a JAR independently. A failed command exits with status 1.</p>
+
+<h2 id="compatibility">Compatibility</h2>
+<p>Build and target versions are independent. JDK 25 runs KLD. Input class versions are preserved and generated helpers use Java 8 bytecode. KLD cannot lower an existing Java 21 library to Java 8.</p>
+<table><thead><tr><th>Component</th><th>Test coverage for 0.1.0</th></tr></thead>
+<tbody>
+<tr><td>Gradle</td><td>9.4.1 with Kotlin Gradle plugin 2.3.20, 2.4.21 and 2.5.0</td></tr>
+<tr><td>JVM stdlib</td><td>1.9.24, 2.0.21, 2.1.21, 2.2.21, 2.3.20, 2.4.21 and 2.5.0</td></tr>
+<tr><td>Java clients</td><td>JDK 8, 11, 17, 21 and 25, using compatible bytecode targets</td></tr>
+<tr><td>Maven</td><td>3.9.16 with Kotlin Maven plugin 2.5.0</td></tr>
+</tbody></table>
+<p>The version gate accepts stable 1.9.x and 2.0.x through 2.5.x stdlibs, including JetBrains release build suffixes. The table lists the tested versions. Other patches in those lines require your own tests. The seven-version sweep uses KGP 2.5.0 with separately resolved stdlibs. It does not claim support for KGP 1.9.</p>
+
+<h2 id="limits">Supported code</h2>
+<p>KLD follows static calls recursively through Kotlin facade classes. An operation is eligible when its entire implementation can be reduced to supported static methods, input classes and JDK types.</p>
+<table><thead><tr><th>Try first</th><th>Potential blocker</th></tr></thead>
+<tbody>
+<tr><td>Primitives, arrays, strings and Java collections</td><td>Exposed <code>Pair</code>, <code>Unit</code>, <code>Sequence</code> or <code>IntRange</code> types</td></tr>
+<tr><td>Inlined collection operations</td><td>Kotlin function objects. Use a Java SAM such as <code>IntUnaryOperator</code> where appropriate.</td></tr>
+<tr><td>Simple data classes and constructors with defaults</td><td>Reflection, delegates, enum entries and Kotlin runtime state</td></tr>
+<tr><td>Numeric parsing and <code>Closeable.use</code></td><td>Coroutines, <code>suspend</code>, platform-specific runtime classes and third-party dependencies</td></tr>
+</tbody></table>
+<p>Private code can also introduce runtime references. KLD keeps all input methods. Even an unused function can block linking. Use plain, unsigned, single-release JARs with Java 8 or newer class files. Module descriptors, nested JARs, bundled Kotlin runtimes and manifest class paths are rejected. Link before signing.</p>
+
+<h2 id="verify">What verification covers</h2>
+<p>KLD inspects structural references, including JVM descriptors, generic signatures, annotations, constant pool class references and service declarations. It runs the JDK Class-File API verifier against the linked classes. Class lookup uses the build JDK and the input library.</p>
+<p>Dynamic class loading, native dependencies, reflective lookups by string, and the availability of individual JDK methods on older VMs need runtime tests. Test your Java API, reflection users and error paths with the actual deployment JDK. The linker cannot prove behavioral equivalence for arbitrary bytecode.</p>
+<p>The Java edition discards Kotlin module metadata and Kotlin and JetBrains declaration annotations. Synthetic default constructors use a local marker class. Library classes keep their names. Relocated methods carry an Apache license and Kotlin attribution in <code>META-INF</code>. Rebuild when updating your stdlib to pick up its fixes.</p>
+
+<h2 id="troubleshooting">Troubleshooting</h2>
+<h3>Missing Kotlin type</h3>
+<p>Start with the method or class named in the error. Run <code>javap -p -s -c -classpath library.jar example.NumbersKt</code> to see generated signatures and calls. Replace escaping Kotlin-specific values with your own Java-facing types, or continue distributing the regular Kotlin artifact.</p>
+<h3>Unsupported stdlib or missing method</h3>
+<p>Check <code>./gradlew dependencyInsight --configuration runtimeClasspath --dependency kotlin-stdlib</code>. For a standard KMP target, use <code>jvmRuntimeClasspath</code>. Supply that JVM JAR to the CLI. Metadata-only and sources JARs cannot be linked.</p>
+<h3>Gradle cannot load the plugin</h3>
+<p>Check the daemon JVM with <code>./gradlew --version</code> and the repository in <code>pluginManagement</code>. Setting a Java toolchain for application code does not change the Gradle daemon.</p>
+
+<h2 id="internals">Contributing a compatibility rule</h2>
+<p>Reproduce the failing call with its original stdlib and target JDK. Compare bytecode between versions. Prefer resolving the original method body. If the JVM can provide equivalent behavior, narrow the replacement in <code>Compatibility.rule</code> by declaring owner, method name, descriptor and affected versions.</p>
+<p>Keep replacements in <code>Shims.java</code> self-contained. They compile with <code>--release 8</code>. Add success and failure cases to <a href="https://github.com/Heapy/kld/blob/main/tests/Client.java">the Java client</a>, then run <code>./scripts/check.sh</code>. Include the compiler, stdlib, Gradle and JDK versions in <a href="https://github.com/Heapy/kld/issues">bug reports</a>.</p>
+</main></div>
+<footer><div class="wrap"><b>KLD</b><a href="./">Home</a><a href="#start">Back to top ↑</a><a href="https://github.com/Heapy/kld">GitHub ↗</a></div></footer>
+</body></html>
