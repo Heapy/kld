@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 import org.gradle.api.publish.maven.MavenPublication
 import org.gradle.api.publish.PublishingExtension
 
@@ -15,6 +17,13 @@ subprojects {
         toolchain.languageVersion.set(JavaLanguageVersion.of(25))
         withSourcesJar()
         withJavadocJar()
+    }
+    // Gradle 9.4.1 compiles consumer build scripts with Kotlin 2.3.
+    tasks.withType<KotlinJvmCompile>().configureEach {
+        compilerOptions {
+            languageVersion.set(KotlinVersion.KOTLIN_2_3)
+            apiVersion.set(KotlinVersion.KOTLIN_2_3)
+        }
     }
     tasks.withType<JavaCompile>().configureEach {
         options.encoding = "UTF-8"
