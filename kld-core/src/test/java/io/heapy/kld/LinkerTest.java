@@ -134,4 +134,9 @@ class LinkerTest {
         assertEquals(0, Linker.link(jar("data", body), STDLIB, out).helpers());
         Linker.verify(out);
     }
+
+    @Test void snapshotCannotClaimTheMislabelledReleaseByName() throws IOException {
+        var impostor = Files.writeString(temp.resolve("kotlin-stdlib-1.9.20.jar"), "other content");
+        assertThrows(IllegalArgumentException.class, () -> Compatibility.identify(impostor, "1.9.255-SNAPSHOT"));
+    }
 }

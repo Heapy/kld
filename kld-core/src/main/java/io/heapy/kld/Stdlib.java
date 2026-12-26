@@ -23,7 +23,7 @@ final class Stdlib implements Closeable {
             var manifest = jar.getManifest();
             if (manifest == null || jar.getEntry("kotlin/jvm/internal/Intrinsics.class") == null)
                 throw new IllegalArgumentException("Expected a JVM kotlin-stdlib JAR: " + path);
-            profile = Compatibility.of(manifest.getMainAttributes().getValue("Implementation-Version"));
+            profile = Compatibility.identify(path, manifest.getMainAttributes().getValue("Implementation-Version"));
         } catch (RuntimeException | IOException e) {
             jar.close();
             throw e;

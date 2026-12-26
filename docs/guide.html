@@ -164,11 +164,11 @@ java -jar "$KLD" verify out.jar</code></pre>
 <table><thead><tr><th>Component</th><th>Test coverage for 0.1.0</th></tr></thead>
 <tbody>
 <tr><td>Gradle</td><td>9.4.1 with Kotlin Gradle plugin 2.3.20, 2.4.21 and 2.5.0</td></tr>
-<tr><td>JVM stdlib</td><td>1.9.24, 2.0.21, 2.1.21, 2.2.21, 2.3.20, 2.4.21 and 2.5.0</td></tr>
+<tr><td>JVM stdlib</td><td>All 29 stable releases from 1.9.0 to 2.5.0 in the <a href="https://github.com/Heapy/kld/blob/main/tests/matrix.py">test matrix</a></td></tr>
 <tr><td>Java clients</td><td>JDK 8, 11, 17, 21 and 25, using compatible bytecode targets</td></tr>
 <tr><td>Maven</td><td>3.9.16 with Kotlin Maven plugin 2.5.0</td></tr>
 </tbody></table>
-<p>The version gate accepts stable 1.9.x and 2.0.x through 2.5.x stdlibs, including JetBrains release build suffixes. The table lists the tested versions. Other patches in those lines require your own tests. The seven-version sweep uses KGP 2.5.0 with separately resolved stdlibs. It does not claim support for KGP 1.9.</p>
+<p>The version gate accepts stable 1.9.x and 2.0.x through 2.5.x stdlibs, including JetBrains release build suffixes. The table lists the tested versions. Other patches in those lines require your own tests. The 29-version sweep uses KGP 2.5.0 with separately resolved stdlibs. KGP 1.9 is outside this matrix. The official 1.9.20 binary reports <code>1.9.255-SNAPSHOT</code>. KLD recognizes that single release by its SHA-256 digest and rejects other snapshots.</p>
 
 <h2 id="limits">Supported code</h2>
 <p>KLD follows static calls recursively through Kotlin facade classes. An operation is eligible when its entire implementation can be reduced to supported static methods, input classes and JDK types.</p>

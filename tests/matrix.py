@@ -13,7 +13,15 @@ REPO = FIXTURE / "build/repo/fixture"
 OUT = Path("build/clients")
 CLI = Path("kld-cli/build/libs/kld-0.1.0.jar")
 RUNTIMES = (8, 11, 17, 21, 25)
-STDLIBS = ("1.9.24", "2.0.21", "2.1.21", "2.2.21", "2.3.20", "2.4.21", "2.5.0")
+STDLIBS = (
+    "1.9.0", "1.9.10", "1.9.20", "1.9.21", "1.9.22", "1.9.23", "1.9.24", "1.9.25",
+    "2.0.0", "2.0.10", "2.0.20", "2.0.21",
+    "2.1.0", "2.1.10", "2.1.20", "2.1.21",
+    "2.2.0", "2.2.10", "2.2.20", "2.2.21",
+    "2.3.0", "2.3.10", "2.3.20", "2.3.21",
+    "2.4.0", "2.4.10", "2.4.20", "2.4.21",
+    "2.5.0",
+)
 
 
 def run(*cmd, success=True):
@@ -87,7 +95,6 @@ def build(kgp, stdlib, target, cache=False):
         run(*cli, "verify", "absent.jar", "--mode", "warn", success=False)
         run(*cli, "link", original, "--stdlib", std, "-o", linked, "--mode", "warn", success=False)
         assert "audit only" in run("./gradlew", "--no-watch-fs", "-p", FIXTURE, ":kmp:kldCheck", "-Pkld.mode=warn")
-    if cache:
         before = jvm.read_bytes(), kmp.read_bytes()
         log = run(*args)
         assert "Reusing configuration cache" in log and log.count("kldLink UP-TO-DATE") == 2, log

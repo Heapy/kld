@@ -12,7 +12,7 @@ Release candidate for the first public version. No migration steps are required.
 
 ## Requirements and limits
 
-Run KLD on JDK 25. The tested JVM stdlib versions range from 1.9.24 through 2.5.0. See the [version matrix](https://heapy.github.io/kld/guide.html#compatibility).
+Run KLD on JDK 25. The tested JVM stdlib versions range from 1.9.0 through 2.5.0. See the [version matrix](https://heapy.github.io/kld/guide.html#compatibility).
 
 Use a plain JVM JAR with Java-compatible types. Dynamic loading, signed and modular archives, Kotlin reflection, escaping Kotlin runtime types and third-party dependency bundling are outside this release. KMP support applies to the JVM target.
 

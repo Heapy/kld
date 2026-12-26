@@ -3,11 +3,26 @@ package io.heapy.kld;
 import java.io.*;
 import java.lang.classfile.*;
 import java.util.*;
+import java.nio.file.*;
+import java.security.*;
 import java.util.regex.Pattern;
 
 /** Keep version gates and exact JVM signature exceptions separate from graph traversal. */
 record Compatibility(String version, int major, int minor, int patch) {
     private static final Pattern STABLE = Pattern.compile("(1|2)\\.(\\d+)\\.(\\d+)(?:-release-\\d+)?");
+
+    // The Central release 1.9.20 has an incorrect Implementation-Version. Do not infer identity from filenames.
+    private static final String RELEASE_1_9_20 = "28a35bcdff46d864f80f346a617e486284b208d17378c41900dfb1de95a90e6c";
+
+    static Compatibility identify(Path path, String version) throws IOException {
+        if ("1.9.255-SNAPSHOT".equals(version)) {
+            try (var in = new DigestInputStream(Files.newInputStream(path), MessageDigest.getInstance("SHA-256"))) {
+                in.transferTo(OutputStream.nullOutputStream());
+                if (HexFormat.of().formatHex(in.getMessageDigest().digest()).equals(RELEASE_1_9_20)) return of("1.9.20");
+            } catch (NoSuchAlgorithmException e) { throw new AssertionError(e); }
+        }
+        return of(version);
+    }
 
     static Compatibility of(String version) {
         var match = STABLE.matcher(Objects.toString(version, ""));
